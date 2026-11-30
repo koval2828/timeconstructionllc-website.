@@ -1,9 +1,11 @@
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const brandedEmail=(subject,body)=>`<!doctype html><html lang="en"><body style="margin:0;background:#f1f1f1;font-family:Arial,sans-serif;color:#242424"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:white"><tr><td style="background:#202124;color:white;padding:28px;border-bottom:4px solid #c6a46b"><div style="font-size:24px;font-weight:bold">TIME CONSTRUCTION LLC</div><div style="color:#dfc18c;font-size:12px;letter-spacing:2px">TILE &amp; STONE FINISHING</div></td></tr><tr><td style="padding:28px"><h1 style="font-size:21px;line-height:1.4">${escapeHtml(subject)}</h1><div style="font-size:15px;line-height:1.65;overflow-wrap:anywhere">${escapeHtml(body).replace(/\n/g,"<br>")}</div></td></tr><tr><td style="background:#202124;color:#eee;padding:22px;font-size:13px;line-height:1.6">Precision in Every Detail<br>Anchorage, Alaska · Licensed, Bonded &amp; Insured<br><a style="color:#dfc18c" href="https://timeconstructionllc.com">timeconstructionllc.com</a></td></tr></table></td></tr></table></body></html>`;
 const ownerEmail="timeconstruction907@gmail.com";
 const validEmail=s=>typeof s==="string"&&s.length<=254&&/^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(s);
 async function notify(env,kind,data,id){
  const send=async (to,subject,body,replyTo,suffix)=>{
   if(!env.RESEND_API_KEY)throw Error("Email configuration missing");
-  const res=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":id+"-"+suffix},body:JSON.stringify({from:"Time Construction LLC <notifications@timeconstructionllc.com>",to:[to],subject,text:body,reply_to:replyTo}),signal:AbortSignal.timeout(10000)});
+  const res=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":id+"-"+suffix},body:JSON.stringify({from:"Time Construction LLC <notifications@timeconstructionllc.com>",to:[to],subject,text:body,html:brandedEmail(subject,body),reply_to:replyTo}),signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error("Email provider status "+res.status);
  };
  const estimate=kind==="estimate";
