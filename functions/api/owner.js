@@ -35,6 +35,6 @@ if(d.action==="login"){
  return Response.json({ok:true},{headers:{"Cache-Control":"no-store","Set-Cookie":cookieName+"="+id+"; Path=/; Secure; HttpOnly; SameSite=Strict"+(d.remember?"; Max-Age="+seconds:"")}});
 }
 if(d.action==="logout"){await table(env);await env.DB.prepare("DELETE FROM owner_sessions WHERE id=?").bind(await digest(sessionId(request)+env.OWNER_TOKEN)).run();return Response.json({ok:true},{headers:{"Cache-Control":"no-store","Set-Cookie":cookieName+"=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"}});}
-const row=await env.DB.prepare("SELECT kind FROM submissions WHERE id=?").bind(d.id).first();if(!row||!(row.kind==="estimate"?["new","contacted","scheduled","completed","paid"]:row.kind==="review"?["new","verified","archived"]:[]).includes(d.status))return reply({error:"Invalid status"},400);
+const row=await env.DB.prepare("SELECT kind FROM submissions WHERE id=?").bind(d.id).first();if(!row||!(row.kind==="estimate"?["new","contacted","scheduled","completed","paid","test"]:row.kind==="review"?["new","verified","archived","test"]:[]).includes(d.status))return reply({error:"Invalid status"},400);
 await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();await env.DB.prepare("INSERT INTO owner_status(id,status) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status").bind(d.id,d.status).run();return reply({ok:true});}catch{return reply({error:"Save failed"},503);}
 }
