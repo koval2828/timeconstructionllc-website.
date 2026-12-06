@@ -12,8 +12,14 @@ export async function onRequestGet({request,env}) {
  if(!env.OWNER_TOKEN||!env.DB)return reply({error:"Owner access or database not configured"},503);
  if(!await authorized(request,env))return reply({error:"Unauthorized"},401);
  try{await env.DB.prepare("CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created_at TEXT NOT NULL, payload TEXT NOT NULL)").run();
- const {results}=await env.DB.prepare("SELECT id,kind,created_at,payload FROM submissions ORDER BY created_at DESC LIMIT 500").all();
- await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();const {results:statuses}=await env.DB.prepare("SELECT id,status FROM owner_status").all();const map=new Map(statuses.map(x=>[x.id,x.status]));return reply({rows:results.map(r=>({...r,payload:JSON.parse(r.payload),status:map.get(r.id)||"new"}))});}catch{return reply({error:"Database unavailable"},503);}
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();
+ const url=new URL(request.url), after=url.searchParams.get("after"), afterId=url.searchParams.get("afterId");
+ if((after===null)!==(afterId===null))return reply({error:"Invalid cursor"},400);
+ const base="SELECT s.id,s.kind,s.created_at,s.payload,COALESCE(o.status,'new') AS status FROM submissions s LEFT JOIN owner_status o ON o.id=s.id";
+ const order=" ORDER BY s.created_at DESC,s.id DESC LIMIT 501";
+ const query=after===null?env.DB.prepare(base+order):env.DB.prepare(base+" WHERE (s.created_at,s.id)<(?,?)"+order).bind(after,afterId);
+ const {results}=await query.all();const rows=results.slice(0,500);const last=rows[rows.length-1];
+ return reply({rows:rows.map(r=>({...r,payload:JSON.parse(r.payload)})),next:results.length>500?{after:last.created_at,afterId:last.id}:null});}catch{return reply({error:"Database unavailable"},503);}
 }
 export async function onRequestPost({request,env}){
 const reply=(d,status=200)=>Response.json(d,{status,headers:{"Cache-Control":"no-store"}});
