@@ -35,6 +35,12 @@ if(d.action==="login"){
  return Response.json({ok:true},{headers:{"Cache-Control":"no-store","Set-Cookie":cookieName+"="+id+"; Path=/; Secure; HttpOnly; SameSite=Strict"+(d.remember?"; Max-Age="+seconds:"")}});
 }
 if(d.action==="logout"){await table(env);await env.DB.prepare("DELETE FROM owner_sessions WHERE id=?").bind(await digest(sessionId(request)+env.OWNER_TOKEN)).run();return Response.json({ok:true},{headers:{"Cache-Control":"no-store","Set-Cookie":cookieName+"=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0"}});}
+if(d.action==="addLead"){
+const p=d.payload||{},phone=String(p.phone||"").trim(),name=String(p.name||"").trim(),referral=String(p.referral||"").trim(),date=String(p.date||"");
+if(!name||!referral||phone.replace(/\D/g,"").length<7||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date)))return reply({error:"Invalid lead details"},400);
+const payload={name,phone,referral, email:String(p.email||"").slice(0,254),channel:String(p.channel||"").slice(0,80),details:String(p.details||"").slice(0,3000),notes:String(p.notes||"").slice(0,3000),manual:true};
+const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO submissions(id,kind,created_at,payload) VALUES(?,?,?,?)").bind(id,"estimate",date+"T20:00:00.000Z",JSON.stringify(payload)).run();return reply({ok:true,id},201);
+}
 const row=await env.DB.prepare("SELECT kind FROM submissions WHERE id=?").bind(d.id).first();if(!row||!(row.kind==="estimate"?["new","contacted","scheduled","completed","paid","test"]:row.kind==="review"?["new","verified","archived","test"]:[]).includes(d.status))return reply({error:"Invalid status"},400);
 await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();await env.DB.prepare("INSERT INTO owner_status(id,status) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status").bind(d.id,d.status).run();return reply({ok:true});}catch{return reply({error:"Save failed"},503);}
 }
