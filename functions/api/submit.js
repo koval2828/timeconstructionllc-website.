@@ -47,7 +47,18 @@ export async function onRequestPost({request,env,waitUntil}) {
  if(d.website) return reply({error:"Invalid submission"},400);
  if(d.kind==="estimate"&&clean.email&&!validEmail(clean.email))return reply({error:"Invalid email"},400);
  if(d.kind==="estimate"&&(clean.phone.replace(/\D/g,"").length<7||clean.phone.replace(/\D/g,"").length>15))return reply({error:"Invalid phone"},400);
+ if(!env.TURNSTILE_SECRET_KEY)return reply({error:"Security verification unavailable"},503);
+ if(typeof d.turnstileToken!=="string"||!d.turnstileToken||d.turnstileToken.length>2048)return reply({error:"Security verification required"},403);
  const ip=request.headers.get("CF-Connecting-IP");
+ let verified;
+ try{
+  const params=new URLSearchParams({secret:env.TURNSTILE_SECRET_KEY,response:d.turnstileToken});
+  if(ip)params.set("remoteip",ip);
+  const check=await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify",{method:"POST",body:params,signal:AbortSignal.timeout(8000)});
+  if(!check.ok)return reply({error:"Security verification unavailable"},503);
+  verified=await check.json();
+ }catch{return reply({error:"Security verification unavailable"},503);}
+ if(verified.success!==true||verified.action!==d.kind||!["timeconstructionllc.com","www.timeconstructionllc.com"].includes(verified.hostname))return reply({error:"Security verification failed"},403);
  if(ip){
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip+"|"+new Date().toISOString().slice(0,10))))).map(b=>b.toString(16).padStart(2,"0")).join("");
  const now=Math.floor(Date.now()/1000);
