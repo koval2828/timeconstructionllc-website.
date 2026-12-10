@@ -26,6 +26,18 @@ export async function onRequestPost({request,env,waitUntil}) {
  const fields=d.kind==="estimate"?["name","email","phone","location","service","referral","referral_detail","contact_method","details","utm_source","utm_medium","utm_campaign","utm_content"]:["name","rating","city","review","permission"];
  const clean={}; for(const k of fields){if(typeof d[k]==="string")clean[k]=d[k].trim().slice(0,4000);}
  if(!clean.name||(d.kind==="estimate"?(!clean.phone||!clean.details||!clean.referral):(!clean.review||!["1","2","3","4","5"].includes(clean.rating))))return reply({error:"Missing required fields"},400);
+ if(d.website) return reply({error:"Invalid submission"},400);
+ if(d.kind==="estimate"&&clean.email&&!validEmail(clean.email))return reply({error:"Invalid email"},400);
+ if(d.kind==="estimate"&&(clean.phone.replace(/\D/g,"").length<7||clean.phone.replace(/\D/g,"").length>15))return reply({error:"Invalid phone"},400);
+ const ip=request.headers.get("CF-Connecting-IP");
+ if(ip){
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(ip+"|"+new Date().toISOString().slice(0,10))))).map(b=>b.toString(16).padStart(2,"0")).join("");
+ const now=Math.floor(Date.now()/1000);
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS submission_limits (ip_hash TEXT PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)").run();
+ const limit=await env.DB.prepare("INSERT INTO submission_limits (ip_hash,window_start,hits) VALUES (?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET hits=CASE WHEN window_start<=? THEN 1 ELSE hits+1 END, window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING hits").bind(hash,now,now-600,now-600).first();
+ if(limit.hits>5)return reply({error:"Too many requests"},429);
+ await env.DB.prepare("DELETE FROM submission_limits WHERE window_start<?").bind(now-86400).run();
+ }
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created_at TEXT NOT NULL, payload TEXT NOT NULL)").run();
  const id=crypto.randomUUID(); await env.DB.prepare("INSERT INTO submissions (id,kind,created_at,payload) VALUES (?,?,?,?)").bind(id,d.kind,new Date().toISOString(),JSON.stringify(clean)).run();
  waitUntil(notify(env,d.kind,clean,id).catch(()=>console.error('Notification task failed',id)));
