@@ -11,7 +11,19 @@ async function notify(env,kind,data,id){
  const estimate=kind==="estimate";
  const details=Object.entries(data).map(([k,v])=>k+": "+v).join("\n");
  const jobs=[send(ownerEmail,estimate?"New estimate request — Time Construction LLC":"New customer review — Time Construction LLC",details+"\n\nOwner dashboard: https://timeconstructionllc.com/owner/",validEmail(data.email)?data.email:ownerEmail,"owner")];
- if(estimate&&validEmail(data.email))jobs.push(send(data.email,"We received your estimate request — Time Construction LLC","Thank you for contacting Time Construction LLC!\n\nWe have received your estimate request and appreciate your interest in our services. We will personally contact you as soon as possible to discuss your project.\n\nTime Construction LLC\nPrecision in Every Detail\nLicensed, Bonded & Insured",ownerEmail,"customer"));
+ // Limit automated acknowledgments per recipient; never suppress the owner's lead notification.
+ let allowCustomer=false;
+ if(estimate&&validEmail(data.email)){
+  try{
+   const recipient=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(data.email.toLowerCase())))).map(b=>b.toString(16).padStart(2,"0")).join("");
+   const now=Math.floor(Date.now()/1000);
+   await env.DB.prepare("CREATE TABLE IF NOT EXISTS acknowledgment_limits (recipient_hash TEXT PRIMARY KEY, last_sent INTEGER NOT NULL)").run();
+   const claim=await env.DB.prepare("INSERT INTO acknowledgment_limits (recipient_hash,last_sent) VALUES (?,?) ON CONFLICT(recipient_hash) DO UPDATE SET last_sent=excluded.last_sent WHERE last_sent<=? RETURNING last_sent").bind(recipient,now,now-3600).first();
+   allowCustomer=!!claim;
+   await env.DB.prepare("DELETE FROM acknowledgment_limits WHERE last_sent<?").bind(now-86400).run();
+  }catch{console.error("Acknowledgment protection unavailable",id);}
+ }
+ if(allowCustomer)jobs.push(send(data.email,"We received your estimate request — Time Construction LLC","Thank you for contacting Time Construction LLC!\n\nWe have received your estimate request and appreciate your interest in our services. We will personally contact you as soon as possible to discuss your project.\n\nTime Construction LLC\nPrecision in Every Detail\nLicensed, Bonded & Insured",ownerEmail,"customer"));
  const results=await Promise.allSettled(jobs);
  for(const result of results)if(result.status==="rejected")console.error("Notification failed",id,result.reason.message);
 }
