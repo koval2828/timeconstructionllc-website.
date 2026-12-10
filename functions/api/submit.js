@@ -33,8 +33,14 @@ export async function onRequestPost({request,env,waitUntil}) {
  if(request.headers.get("Origin")!==new URL(request.url).origin)return reply({error:"Invalid origin"},403);
  if(!(request.headers.get("Content-Type")||"").startsWith("application/json"))return reply({error:"Invalid content type"},415);
  try {
- const raw=await request.text(); if(raw.length>16000)return reply({error:"Too large"},413);
- const d=JSON.parse(raw); if(!d||!["estimate","review"].includes(d.kind))return reply({error:"Invalid request"},400);
+ const declared=Number(request.headers.get("Content-Length")||0);
+ if(declared>16000)return reply({error:"Too large"},413);
+ const reader=request.body?.getReader();
+ if(!reader)return reply({error:"Missing body"},400);
+ const decoder=new TextDecoder();let raw="",bytes=0;
+ while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>16000){await reader.cancel();return reply({error:"Too large"},413);}raw+=decoder.decode(value,{stream:true});}
+ raw+=decoder.decode();
+ let d;try{d=JSON.parse(raw);}catch{return reply({error:"Invalid JSON"},400);} if(!d||!["estimate","review"].includes(d.kind))return reply({error:"Invalid request"},400);
  const fields=d.kind==="estimate"?["name","email","phone","location","service","referral","referral_detail","contact_method","details","utm_source","utm_medium","utm_campaign","utm_content"]:["name","rating","city","review","permission"];
  const clean={}; for(const k of fields){if(typeof d[k]==="string")clean[k]=d[k].trim().slice(0,4000);}
  if(!clean.name||(d.kind==="estimate"?(!clean.phone||!clean.details||!clean.referral):(!clean.review||!["1","2","3","4","5"].includes(clean.rating))))return reply({error:"Missing required fields"},400);
