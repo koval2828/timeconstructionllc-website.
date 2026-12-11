@@ -8,9 +8,17 @@ async function notify(env,kind,data,id){
   const res=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":id+"-"+suffix},body:JSON.stringify({from:"Time Construction LLC <notifications@timeconstructionllc.com>",to:[to],subject,text:body,html:brandedEmail(subject,body),reply_to:replyTo}),signal:AbortSignal.timeout(10000)});
   if(!res.ok)throw Error("Email provider status "+res.status);
  };
+ const sendOwner=async (...args)=>{
+  for(let attempt=0;attempt<3;attempt++){
+   try{await send(...args);return;}catch(error){
+    if(attempt===2||!(/Email provider status (429|5\d\d)$/.test(error.message)||error.name==="TimeoutError"||error.name==="AbortError"||error instanceof TypeError))throw error;
+    await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)));
+   }
+  }
+ };
  const estimate=kind==="estimate";
  const details=Object.entries(data).map(([k,v])=>k+": "+v).join("\n");
- const jobs=[send(ownerEmail,estimate?"New estimate request — Time Construction LLC":"New customer review — Time Construction LLC",details+"\n\nOwner dashboard: https://timeconstructionllc.com/owner/",validEmail(data.email)?data.email:ownerEmail,"owner")];
+ const jobs=[sendOwner(ownerEmail,estimate?"New estimate request — Time Construction LLC":"New customer review — Time Construction LLC",details+"\n\nOwner dashboard: https://timeconstructionllc.com/owner/",validEmail(data.email)?data.email:ownerEmail,"owner")];
  // Limit automated acknowledgments per recipient; never suppress the owner's lead notification.
  let allowCustomer=false;
  if(estimate&&validEmail(data.email)){
