@@ -15,7 +15,8 @@ export async function onRequestGet({request,env}) {
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS owner_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();
  const url=new URL(request.url), after=url.searchParams.get("after"), afterId=url.searchParams.get("afterId");
  if((after===null)!==(afterId===null))return reply({error:"Invalid cursor"},400);
- const base="SELECT s.id,s.kind,s.created_at,s.payload,COALESCE(o.status,'new') AS status FROM submissions s LEFT JOIN owner_status o ON o.id=s.id";
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS notification_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();
+ const base="SELECT s.id,s.kind,s.created_at,s.payload,COALESCE(o.status,'new') AS status,n.status AS notification_status FROM submissions s LEFT JOIN owner_status o ON o.id=s.id LEFT JOIN notification_status n ON n.id=s.id";
  const order=" ORDER BY s.created_at DESC,s.id DESC LIMIT 501";
  const query=after===null?env.DB.prepare(base+order):env.DB.prepare(base+" WHERE (s.created_at,s.id)<(?,?)"+order).bind(after,afterId);
  const {results}=await query.all();const rows=results.slice(0,500);const last=rows[rows.length-1];
