@@ -34,6 +34,7 @@ async function notify(env,kind,data,id){
  if(allowCustomer)jobs.push(send(data.email,"We received your estimate request — Time Construction LLC","Thank you for contacting Time Construction LLC!\n\nWe have received your estimate request and appreciate your interest in our services. We will personally contact you as soon as possible to discuss your project.\n\nTime Construction LLC\nPrecision in Every Detail\nLicensed, Bonded & Insured",ownerEmail,"customer"));
  const results=await Promise.allSettled(jobs);
  for(const result of results)if(result.status==="rejected")console.error("Notification failed",id,result.reason.message);
+ try{await env.DB.prepare("CREATE TABLE IF NOT EXISTS notification_status (id TEXT PRIMARY KEY, status TEXT NOT NULL)").run();await env.DB.prepare("INSERT INTO notification_status(id,status) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status").bind(id,results[0].status==="fulfilled"?"accepted":"failed").run();}catch{console.error("Notification status save failed",id);}
 }
 export async function onRequestPost({request,env,waitUntil}) {
  const reply=(data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
