@@ -181,4 +181,7 @@ document.addEventListener('keydown',e=>{if(d.open){if(e.key==='ArrowLeft'){e.pre
 document.getElementById('pv-close').onclick=()=>d.close();document.getElementById('pv-prev').onclick=()=>move(-1);document.getElementById('pv-next').onclick=()=>move(1);d.addEventListener('close',()=>{document.body.style.overflow=oldOverflow;origin?.focus({preventScroll:true});img.removeAttribute('src')});
 stage.addEventListener('touchstart',e=>{if(e.touches.length===1){x=e.touches[0].clientX;y=e.touches[0].clientY}else{x=null}},{passive:true});stage.addEventListener('touchmove',e=>{if(e.touches.length>1)x=null},{passive:true});stage.addEventListener('touchend',e=>{if(x!==null&&e.changedTouches.length===1&&(!window.visualViewport||window.visualViewport.scale<=1.05)){const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx<0?1:-1)}x=null},{passive:true});stage.addEventListener('touchcancel',()=>{x=null},{passive:true});
 })();
-</script></body></html>
+</script><style>
+.mobile-contact-bar{display:none}
+@media(max-width:700px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}.mobile-contact-bar{position:fixed;z-index:20;bottom:0;left:0;right:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 5% calc(10px + env(safe-area-inset-bottom,0px));background:#151719;border-top:1px solid #c6a46a66}.mobile-contact-bar .btn{text-align:center;padding:10px 6px;min-height:44px;font-size:14px}}
+</style><aside class="mobile-contact-bar" aria-label="Quick contact"><a class="btn" href="sms:+19072272258">Text Us</a><a class="btn secondary" href="#contact">Free Estimate</a></aside></body></html>
